@@ -1,0 +1,23 @@
+APP_NS=rh-concerts
+ROUTE=$(oc -n $APP_NS get route ticketing-frontend -o jsonpath='http://{.spec.host}')
+echo $ROUTE
+
+If nothing returns:
+
+Generate traffic:
+$ python3 simulate_activity.py "$ROUTE"
+
+Check FlowMetric exists:
+$ oc -n netobserv get flowmetric
+
+Check FlowCollectorSlice:
+$ oc get flowcollectorslice -A
+
+
+--- Trigger DNS failure
+ROUTE=$(oc -n $APP_NS  get route ticketing-frontend -o jsonpath='{.spec.host}')
+
+for i in {1..30}; do
+  curl -s "http://$ROUTE/api/tests/dns-failure"
+  echo
+done

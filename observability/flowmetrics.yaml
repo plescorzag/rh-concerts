@@ -1,0 +1,66 @@
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: ticketing-dns-failures
+  namespace: netobserv
+spec:
+  metricName: ticketing_dns_failures_total
+  type: Counter
+  labels:
+    - SrcK8S_Namespace
+    - DnsFlagsResponseCode
+  filters:
+    - field: DnsFlagsResponseCode
+      matchType: NotEqual
+      value: NOERROR
+    - field: DnsFlagsResponseCode
+      matchType: Presence
+    - field: SrcK8S_Namespace
+      matchType: MatchRegex
+      value: ^(__APP_NS__|__DB_NS__)$
+---
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: ticketing-packet-drops
+  namespace: netobserv
+spec:
+  metricName: ticketing_packet_drops_total
+  type: Counter
+  valueField: PktDropPackets
+  labels:
+    - SrcK8S_Namespace
+    - DstK8S_Namespace
+    - PktDropLatestDropCause
+  filters:
+    - field: PktDropPackets
+      matchType: Presence
+    - field: SrcK8S_Namespace
+      matchType: MatchRegex
+      value: ^(__APP_NS__|__DB_NS__)$
+---
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: ticketing-db-rtt
+  namespace: netobserv
+spec:
+  metricName: ticketing_db_rtt_seconds
+  type: Histogram
+  valueField: TimeFlowRttNs
+  divider: "1000000000"
+  buckets: [".001", ".005", ".01", ".02", ".05", ".1", ".25", ".5", "1", "2", "5"]
+  labels:
+    - SrcK8S_Namespace
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+  filters:
+    - field: SrcK8S_Namespace
+      matchType: Equal
+      value: __APP_NS__
+    - field: DstK8S_Namespace
+      matchType: Equal
+      value: __DB_NS__
+    - field: TimeFlowRttNs
+      matchType: Presence

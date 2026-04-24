@@ -1,0 +1,58 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ubi9-python-311
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ticketing-frontend
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ticketing-backend
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: ticketing-frontend
+spec:
+  source:
+    type: Binary
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        name: ubi9-python-311:latest
+      env:
+        - name: APP_FILE
+          value: app.py
+  output:
+    to:
+      kind: ImageStreamTag
+      name: ticketing-frontend:latest
+  triggers: []
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: ticketing-backend
+spec:
+  source:
+    type: Binary
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: ImageStreamTag
+        name: ubi9-python-311:latest
+      env:
+        - name: APP_FILE
+          value: app.py
+  output:
+    to:
+      kind: ImageStreamTag
+      name: ticketing-backend:latest
+  triggers: []

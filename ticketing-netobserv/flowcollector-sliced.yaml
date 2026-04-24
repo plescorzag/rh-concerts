@@ -1,0 +1,76 @@
+apiVersion: flows.netobserv.io/v1beta2
+kind: FlowCollector
+metadata:
+  name: cluster
+spec:
+  loki:
+    mode: LokiStack
+    enable: true
+    lokiStack:
+      name: loki
+      namespace: netobserv
+  agent:
+    type: eBPF
+    ebpf:
+      privileged: true
+      features:
+        - DNSTracking
+        - FlowRTT
+        - PacketTranslation
+        - PacketDrop
+        - NetworkEvents
+  processor:
+    slicesConfig:
+      enable: true
+      collectionMode: AllowList
+      namespacesAllowList:
+      - /openshift-.*/
+      - /netobserv.*/
+    logLevel: info
+    logTypes: Flows
+    advanced:
+      conversationEndTimeout: 10s
+      conversationHeartbeatInterval: 30s
+    subnetLabels:
+      openShiftAutoDetect: true
+      customLabels:
+        - name: "EXT:Internet"
+          cidrs:
+            - 0.0.0.0/0
+    metrics:
+      includeList:
+        - namespace_network_policy_events_total
+        - workload_network_policy_events_total
+        - namespace_flows_total
+        - workload_ingress_bytes_total
+        - workload_egress_bytes_total
+        - namespace_drop_packets_total
+        - namespace_drop_bytes_total
+        - namespace_rtt_seconds
+        - namespace_dns_latency_seconds
+        - namespace_ingress_packets_total
+        - namespace_egress_packets_total
+        - node_drop_packets_total
+        - node_ingress_packets_total
+        - node_egress_packets_total
+        - node_ingress_bytes_total
+        - node_egress_bytes_total
+  consolePlugin:
+    register: true
+    logLevel: info
+    portNaming:
+      enable: true
+      portNames:
+        "53": dns
+        "80": http
+        "443": https
+        "6443": kube-apiserver
+    quickFilters:
+      - name: "Only External Traffic"
+        default: false
+        filter:
+          subnet: "EXT:Internet"
+      - name: "Demo Site"
+        default: true
+        filter:
+          src_namespace: "rh-concerts,rh-concerts-db"

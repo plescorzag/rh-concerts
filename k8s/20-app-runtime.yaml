@@ -1,0 +1,159 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticketing-backend
+  labels:
+    app.kubernetes.io/name: ticketing-backend
+    app.kubernetes.io/part-of: ticketing-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ticketing-backend
+  template:
+    metadata:
+      labels:
+        app: ticketing-backend
+        app.kubernetes.io/name: ticketing-backend
+    spec:
+      containers:
+        - name: backend
+          image: image-registry.openshift-image-registry.svc:5000/__APP_NS__/ticketing-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: DB_HOST
+              value: ticketing-postgres.__DB_NS__.svc.cluster.local
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: ticketing-db-client
+                  key: database-name
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ticketing-db-client
+                  key: database-user
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ticketing-db-client
+                  key: database-password
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+        - name: nettools
+          image: registry.redhat.io/rhel9/support-tools:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c", "sleep infinity"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticketing-backend
+  labels:
+    app.kubernetes.io/name: ticketing-backend
+spec:
+  selector:
+    app: ticketing-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticketing-frontend
+  labels:
+    app.kubernetes.io/name: ticketing-frontend
+    app.kubernetes.io/part-of: ticketing-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ticketing-frontend
+  template:
+    metadata:
+      labels:
+        app: ticketing-frontend
+        app.kubernetes.io/name: ticketing-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: image-registry.openshift-image-registry.svc:5000/__APP_NS__/ticketing-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: BACKEND_URL
+              value: http://ticketing-backend:8080
+            - name: DB_HOST
+              value: ticketing-postgres.__DB_NS__.svc.cluster.local
+            - name: DB_PORT
+              value: "5432"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+        - name: nettools
+          image: registry.redhat.io/rhel9/support-tools:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c", "sleep infinity"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticketing-frontend
+  labels:
+    app.kubernetes.io/name: ticketing-frontend
+spec:
+  selector:
+    app: ticketing-frontend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ticketing-frontend
+  labels:
+    app.kubernetes.io/name: ticketing-frontend
+spec:
+  to:
+    kind: Service
+    name: ticketing-frontend
+  port:
+    targetPort: http

@@ -1,0 +1,14 @@
+PromQL examples:
+
+sum(rate(ticketing_dns_failures_total[5m])) by (SrcK8S_Namespace,DnsFlagsResponseCode)
+
+sum(rate(ticketing_packet_drops_total[5m])) by (SrcK8S_Namespace,DstK8S_Namespace,PktDropLatestDropCause)
+
+histogram_quantile(
+  0.95,
+  sum(rate(ticketing_db_rtt_seconds_bucket[5m])) by (le,DstK8S_OwnerName,DstPort)
+)
+
+Console:
+  Observe -> Metrics
+  Observe -> Dashboards -> Ticketing App

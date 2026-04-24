@@ -1,0 +1,34 @@
+flowchart LR
+  user[Browser / Demo User]
+  route[OpenShift Route\nticketing-frontend]
+
+  subgraph appns[App namespace: APP_NS]
+    fs[Service: ticketing-frontend]
+    fpod[Deployment: ticketing-frontend\n2 replicas\nFlask UI + nettools sidecar]
+    bs[Service: ticketing-backend]
+    bpod[Deployment: ticketing-backend\n2 replicas\nFlask API + nettools sidecar]
+    isf[ImageStream: ticketing-frontend]
+    isb[ImageStream: ticketing-backend]
+    bc[BuildConfig S2I\nRed Hat UBI Python builder]
+    npapp[NetworkPolicy\ndefault deny + explicit allows]
+  end
+
+  subgraph dbns[DB namespace: APP_NS-db]
+    dbs[Service: ticketing-postgres]
+    dbpod[Deployment: PostgreSQL 15\nRed Hat rhel9/postgresql-15]
+    pvc[PVC: ticketing-postgres]
+    npdb[NetworkPolicy\ndefault deny + backend ingress only]
+  end
+
+  dns[OpenShift DNS]
+
+  user --> route --> fs --> fpod
+  fpod -->|/api proxy :8080| bs --> bpod
+  bpod -->|TCP 5432| dbs --> dbpod --> pvc
+  fpod -. DNS .-> dns
+  bpod -. DNS .-> dns
+  bc --> isf
+  bc --> isb
+  npapp -. controls .-> fpod
+  npapp -. controls .-> bpod
+  npdb -. controls .-> dbpod

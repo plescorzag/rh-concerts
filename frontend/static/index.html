@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Red Hat Ticketing Demo</title>
+  <style>
+    :root {
+      --red: #ee0000;
+      --dark: #151515;
+      --gray: #4d4d4d;
+      --orange: #f56d00;
+      --yellow: #f0ab00;
+      --teal: #007a87;
+      --purple: #6753ac;
+      --light: #f5f5f5;
+    }
+    body { margin:0; font-family: Arial, Helvetica, sans-serif; background: linear-gradient(135deg, var(--dark), #2b223f); color: var(--light); }
+    header { padding: 28px 36px; border-bottom: 4px solid var(--red); background: #111; }
+    h1 { margin:0; font-size: 34px; }
+    .subtitle { color:#ddd; margin-top:8px; }
+    main { padding: 28px 36px; display:grid; grid-template-columns: 1fr 1fr; gap:22px; }
+    .card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+    .wide { grid-column: 1 / -1; }
+    label { display:block; margin-top:12px; font-weight:bold; color:#fff; }
+    input, select { width:100%; padding:10px; margin-top:6px; border-radius:8px; border:1px solid #999; box-sizing:border-box; }
+    button { border:0; border-radius:10px; padding: 12px 16px; margin: 8px 8px 0 0; font-weight:700; color:#fff; cursor:pointer; }
+    .buy { background: var(--teal); } .slow { background: var(--purple); } .test { background: var(--orange); } .warn { background: var(--yellow); color:#111; }
+    pre { white-space: pre-wrap; word-wrap: break-word; background:#101010; border-left: 5px solid var(--red); padding:16px; border-radius:8px; max-height:420px; overflow:auto; }
+    .pill { display:inline-block; background:#2b2b2b; border: 1px solid #666; padding:5px 9px; border-radius: 999px; margin-right: 6px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Red Hat Concert Ticketing</h1>
+    <div class="subtitle">OpenShift demo: Route → frontend → backend → PostgreSQL in a separate namespace, protected by NetworkPolicy.</div>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Sell tickets</h2>
+      <label>Buyer name<input id="buyer" value="Demo Buyer"></label>
+      <label>Concert<select id="concert"><option>Red Horizon Tour</option><option>Teal Pulse Live</option><option>Golden Echo Nights</option><option>Purple Circuit Fest</option></select></label>
+      <label>Quantity<input id="qty" type="number" min="1" value="2"></label>
+      <button class="buy" onclick="buy(false)">Buy tickets</button>
+      <button class="slow" onclick="buy(true)">Slow request</button>
+    </section>
+    <section class="card">
+      <h2>Network checks</h2>
+      <p><span class="pill">frontend pod</span><span class="pill">backend pod</span><span class="pill">db namespace</span></p>
+      <button class="test" onclick="call('/frontend-tests/backend-health')">Test backend health from frontend</button>
+      <button class="test" onclick="call('/api/tests/db-dns')">Test DB DNS from backend</button>
+      <button class="test" onclick="call('/api/tests/db-tcp')">Test DB TCP from backend</button>
+      <button class="test" onclick="call('/api/tests/backend-api')">Test backend API + DB write</button>
+      <button class="warn" onclick="call('/api/tests/dns-failure')">Trigger DNS failure</button>
+      <button class="warn" onclick="call('/frontend-tests/db-tcp-direct')">Frontend direct DB TCP, expected blocked</button>
+      <button class="test" onclick="call('/frontend-tests/targets')">Show network targets</button>
+    </section>
+    <section class="card wide">
+      <h2>Result</h2>
+      <pre id="out">Ready.</pre>
+    </section>
+  </main>
+<script>
+function payload() { const q = parseInt(document.getElementById('qty').value || '1'); return { buyer_name: document.getElementById('buyer').value, concert_name: document.getElementById('concert').value, city: 'Barcelona', ticket_count: q, total_price: q * 49.99, currency: 'EUR' }; }
+async function buy(slow) { await post(slow ? '/api/tickets/slow' : '/api/tickets', payload()); }
+async function post(path, body) { const t=Date.now(); try { const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); const txt=await r.text(); render(path, r.status, Date.now()-t, txt); } catch(e) { render(path, 'ERR', Date.now()-t, e.toString()); } }
+async function call(path) { const t=Date.now(); try { const r = await fetch(path); const txt=await r.text(); render(path, r.status, Date.now()-t, txt); } catch(e) { render(path, 'ERR', Date.now()-t, e.toString()); } }
+function render(path, status, ms, txt) { let body = txt; try { body = JSON.stringify(JSON.parse(txt), null, 2); } catch(e) {} document.getElementById('out').textContent = `${path}\nstatus=${status} elapsed=${ms}ms\n\n${body}`; }
+</script>
+</body>
+</html>
